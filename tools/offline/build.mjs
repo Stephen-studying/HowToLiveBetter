@@ -31,13 +31,12 @@ const must = (needle, label) => {
   if (!html.includes(needle)) throw new Error(`index.html 里找不到${label}，离线版脚本要跟着改：${needle}`);
 };
 
-// 统计脚本不能跟着离线版走：别人双击打开的副本不该往外发请求，断网时还要等超时
-const GA_START = '<!-- ga:start', GA_END = '<!-- ga:end -->';
-must(GA_START, ' GA 片段的起始标记');
-must(GA_END, ' GA 片段的结束标记');
-html = html.slice(0, html.indexOf(GA_START)) + html.slice(html.indexOf(GA_END) + GA_END.length);
-// 只查外连域名：主脚本里的 track() 带 typeof 守卫，没有 gtag 也能跑，不算残留
-if (/googletagmanager|google-analytics/.test(html)) throw new Error('剥掉标记之间的内容后仍有统计域名残留，离线版会往外发请求');
+// Search stays local. Fail the build if the web client starts reporting queries again.
+if (/googletagmanager|google-analytics|\bgtag\s*\(|\bdataLayer\b|\bsearch_term\s*:/i.test(html)) {
+  throw new Error('检索页包含统计脚本或搜索词上报代码');
+}
+// Use the existing system font fallback when offline.
+html = html.replace(/^<link [^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*>\n?/gm, '');
 
 // 相对链接在本地打开时是死的，改成线上地址
 must('href="README.md"', ' README.md 链接');
